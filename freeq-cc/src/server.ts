@@ -30,8 +30,8 @@ setLogger({
   },
 });
 
-// One agent per Claude Code session (survives rename and --resume; traceable to the session id).
-process.env.FREEQ_AGENT_KEY ||= process.env.CLAUDE_CODE_SESSION_ID;
+// Opt-in: one agent per Claude Code session (survives rename and --resume; traceable to the session id).
+if (process.env.FREEQ_AGENT_PER_SESSION === "1") process.env.FREEQ_AGENT_KEY ||= process.env.CLAUDE_CODE_SESSION_ID;
 
 const channel = await createChannel({
   agentDir: process.env.FREEQ_CC_DIR || join(homedir(), ".freeq", "cc"),

@@ -467,8 +467,8 @@ export default function (pi: ExtensionAPI): void {
       warn: () => {},
       debug: () => {},
     });
-    // One agent per pi session (survives rename and resume; traceable to the session id).
-    process.env.FREEQ_AGENT_KEY = ctx.sessionManager.getSessionId();
+    // Opt-in: one agent per pi session (survives rename and resume; traceable to the session id).
+    if (process.env.FREEQ_AGENT_PER_SESSION === "1") process.env.FREEQ_AGENT_KEY = ctx.sessionManager.getSessionId();
     // Display nick: the session name (/name), else whatever the launcher set (Rex tab label).
     const sessionName = pi.getSessionName();
     if (sessionName) process.env.FREEQ_AGENT_NICK = sessionName;
