@@ -2735,7 +2735,7 @@ export class AgentRuntime {
               text: isChannel ? msg.text : mention.stripped,
               addressed: mention.addressed,
               mode: modeFor(cfg, channel),
-              tier: tierFor(cfg, did),
+              tier: isChannel ? tierFor(cfg, did, channel) : tierFor(cfg, did),
               selfNick: this.conn?.nick,
             },
             // Someone addressed us in a room: answer in the room.

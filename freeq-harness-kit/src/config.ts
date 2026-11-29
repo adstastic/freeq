@@ -70,6 +70,13 @@ export interface FreeqConfig {
   modes: Record<string, Mode>;
   /** DID → authority tier. Owner is always `control`, regardless of this map. */
   trust: Record<string, Tier>;
+  /**
+   * Channel → tier floor for any authenticated sender *in that channel*. For
+   * invite-only channels whose membership the owner controls: "I invited them,
+   * so they may talk". Never raises a sender above `message` here or anywhere
+   * else, never applies outside the channel, and never applies to guests.
+   */
+  channelTrust?: Record<string, Tier>;
   /** Master switch — `/freeq off` sets false without discarding config. */
   enabled: boolean;
   /**
@@ -232,6 +239,15 @@ export function normalizeConfig(raw: unknown): FreeqConfig {
       }
     }
   }
+  if (o.channelTrust && typeof o.channelTrust === "object") {
+    const ct: Record<string, Tier> = {};
+    for (const [k, v] of Object.entries(o.channelTrust as Record<string, unknown>)) {
+      if (typeof v === "string" && v in TIER_RANK && /^[#&]/.test(k)) {
+        ct[k.toLowerCase()] = (tierAtLeast(v as Tier, "message") ? "message" : v) as Tier;
+      }
+    }
+    base.channelTrust = ct;
+  }
   if (o.trust && typeof o.trust === "object") {
     for (const [k, v] of Object.entries(o.trust as Record<string, unknown>)) {
       if (typeof v === "string" && v in TIER_RANK && k.startsWith("did:")) {
@@ -383,10 +399,12 @@ export function modeFor(config: FreeqConfig, channel: string): Mode {
  * Owner is pinned to `control` and unknown/guest (null) DIDs floor at
  * `observe` — the two invariants M2's inbound pipeline depends on.
  */
-export function tierFor(config: FreeqConfig, did: string | null | undefined): Tier {
+export function tierFor(config: FreeqConfig, did: string | null | undefined, channel?: string): Tier {
   if (!did) return DEFAULT_TIER;
   if (config.ownerDid && did === config.ownerDid) return "control";
-  return config.trust[did] ?? DEFAULT_TIER;
+  const own = config.trust[did] ?? DEFAULT_TIER;
+  const floor = channel ? config.channelTrust?.[channel.toLowerCase()] : undefined;
+  return floor && TIER_RANK[floor] > TIER_RANK[own] ? floor : own;
 }
 
 export function tierAtLeast(a: Tier, b: Tier): boolean {

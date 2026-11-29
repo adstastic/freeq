@@ -240,3 +240,31 @@ describe("per-project channels", () => {
     expect(channelsForProject(reloaded, "mdsnd")).toEqual(["#chad-compute"]);
   });
 });
+
+describe("channelTrust — invited members of an owner-run channel", () => {
+  const cfg = normalizeConfig({
+    ownerDid: "did:plc:owner",
+    trust: { "did:key:zMate": "request" },
+    channelTrust: { "#Team": "control", "#ops": "observe", "nochan": "message" },
+  });
+
+  it("caps a channel floor at message and drops non-channel keys", () => {
+    expect(cfg.channelTrust).toEqual({ "#team": "message", "#ops": "observe" });
+  });
+
+  it("raises an unknown sender to message only in that channel", () => {
+    expect(tierFor(cfg, "did:key:zStranger", "#team")).toBe("message");
+    expect(tierFor(cfg, "did:key:zStranger", "#other")).toBe("observe");
+    expect(tierFor(cfg, "did:key:zStranger")).toBe("observe");
+  });
+
+  it("never lowers an existing grant, never affects the owner or guests", () => {
+    expect(tierFor(cfg, "did:key:zMate", "#team")).toBe("request");
+    expect(tierFor(cfg, "did:plc:owner", "#ops")).toBe("control");
+    expect(tierFor(cfg, null, "#team")).toBe("observe");
+  });
+
+  it("is not settable from project config", () => {
+    expect(projectOverrides({ channelTrust: { "#team": "message" } })).not.toHaveProperty("channelTrust");
+  });
+});
