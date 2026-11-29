@@ -1841,6 +1841,14 @@ export class AgentRuntime {
             : [...current, channel];
           if (project) Object.assign(cfg, withProjectChannels(cfg, project, next));
           else cfg.channels = next;
+          // The owner typed this join, so it is the owner's decision that this
+          // agent is part of that chat: read everything there, and let every
+          // member's messages reach the model (capped at 'message', never
+          // 'request' or above). The model's own tool has no join, so an agent
+          // cannot put itself into a room this way.
+          const key = channel.toLowerCase();
+          cfg.channelTrust = { ...(cfg.channelTrust ?? {}), [key]: "message" };
+          cfg.modes = { ...cfg.modes, [key]: "participant" };
           await saveConfig(this.agentDir, cfg);
           // Keep the live intent in step with the config we just wrote, so
           // the unexpected-channel guard judges against the new list.
@@ -1856,6 +1864,13 @@ export class AgentRuntime {
           const next = current.filter((c) => c.toLowerCase() !== channel.toLowerCase());
           if (project) Object.assign(cfg, withProjectChannels(cfg, project, next));
           else cfg.channels = next;
+          const key = channel.toLowerCase();
+          if (cfg.channelTrust) {
+            const { [key]: _gone, ...restTrust } = cfg.channelTrust;
+            cfg.channelTrust = restTrust;
+          }
+          const { [key]: _mode, ...restModes } = cfg.modes;
+          cfg.modes = restModes;
           await saveConfig(this.agentDir, cfg);
           this.conn?.setWantedChannels(next);
           this.conn?.leave(channel);

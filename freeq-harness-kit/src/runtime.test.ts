@@ -908,6 +908,16 @@ describe("AgentRuntime: /freeq commands", () => {
     expect(bot.sent.at(-1)).toEqual({ kind: "join", target: "#new", payload: null });
   });
 
+  it("join puts the agent in the chat: participant, and members trusted at message there", async () => {
+    const { rt } = await started();
+    await rt.runCommand("join #Team");
+    expect(rt.config!.modes["#team"]).toBe("participant");
+    expect(rt.config!.channelTrust).toEqual({ "#team": "message" });
+    await rt.runCommand("leave #team");
+    expect(rt.config!.modes["#team"]).toBeUndefined();
+    expect(rt.config!.channelTrust).toEqual({});
+  });
+
   it("peers goes to the harness's roster, or to a notice without one", async () => {
     const shown: Array<{ title: string; lines: string[] }> = [];
     const h = fakeHarness({ roster: (title, lines) => void shown.push({ title, lines }) });
