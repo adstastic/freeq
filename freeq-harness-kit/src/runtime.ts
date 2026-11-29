@@ -2699,8 +2699,13 @@ export class AgentRuntime {
           // every line they send within a minute of the last answer is the
           // agent ignoring them.
           const person = !!did && !did.startsWith("did:key:");
+          // A chat the owner put this agent in (`/freeq join` sets channelTrust)
+          // is a conversation between agents: dropping a teammate's reply
+          // because it named us within a minute breaks it. NO_REPLY and
+          // no auto-reply between agents still end exchanges there.
+          const joinedChat = isChannel && !!cfg.channelTrust?.[channel.toLowerCase()];
           const mention = isChannel
-            ? this.conn!.checkMention(channel, msg.text, { cooldown: !person })
+            ? this.conn!.checkMention(channel, msg.text, { cooldown: !person && !joinedChat })
             : { addressed: true, stripped: msg.text, cooling: false };
 
           if (mention.cooling) {
@@ -2753,8 +2758,11 @@ export class AgentRuntime {
               tier: isChannel ? tierFor(cfg, did, channel) : tierFor(cfg, did),
               selfNick: this.conn?.nick,
             },
-            // Someone addressed us in a room: answer in the room.
-            { replyToChannel: mention.addressed },
+            // Someone addressed us in a room: answer in the room. In a joined
+            // chat an agent's mention gets no automatic reply (the model posts
+            // with 'say' on purpose), since the cooldown is off there and two
+            // agents auto-answering each other would never stop.
+            { replyToChannel: mention.addressed && !(joinedChat && !person) },
           );
         })());
       },

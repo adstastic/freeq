@@ -234,6 +234,17 @@ describe("AgentRuntime: delivery", () => {
     expect(lines.find((l) => l.from === "bot")).toMatchObject({ note: "rate-limited · not answered" });
   });
 
+  it("in a joined chat an agent's mention is delivered despite the cooldown, with no auto-reply", async () => {
+    const AGENT = "did:key:z6MkAgent";
+    const { bot, delivered } = await started({ channelTrust: { "#work": "message" } });
+    bot.mention = (text, nick) => (text.startsWith(`${nick}: `) ? text.slice(nick.length + 2) : null);
+    bot.cooling = true;
+    bot.emit("message", "#work", { from: "bot", text: "pi-test1234-proj: copper kettle", isSelf: false, tags: { account: AGENT } });
+    await tick();
+    expect(delivered.map((d) => d.card.from)).toEqual(["bot"]);
+    expect(delivered[0]!.content).not.toContain("your closing text is posted");
+  });
+
   it("answers an ask it cannot deliver", async () => {
     const h = fakeHarness({
       deliver: () => {
