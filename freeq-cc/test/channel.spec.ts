@@ -295,7 +295,7 @@ describe("freeq-cc: /freeq commands typed by the person", () => {
   it("passes arguments through: /freeq:join #dev", async () => {
     const h = await startChannel({ config: baseConfig() });
     const text = await h.command("/freeq:join #dev");
-    expect(text).toContain("freeq: joining #dev (mode: addressed)");
+    expect(text).toContain("freeq: joining #dev (mode: participant)");
     const saved = JSON.parse(readFileSync(join(h.agentDir, "freeq.json"), "utf8"));
     expect(saved.projects.proj.channels).toEqual(["#work", "#dev"]);
     await h.close();
