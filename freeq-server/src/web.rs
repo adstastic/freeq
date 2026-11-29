@@ -10979,3 +10979,39 @@ mod key_endpoint_cors_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod oauth_client_id_tests {
+    use super::oauth_client_id;
+
+    fn state(id: Option<&str>) -> std::sync::Arc<crate::server::SharedState> {
+        crate::server::test_state_with_config(crate::config::ServerConfig {
+            oauth_client_id: id.map(str::to_string),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn a_configured_client_id_replaces_the_derived_one_for_a_tailnet_origin() {
+        let s = state(Some("https://example.com/freeq/client-metadata.json"));
+        let o = "https://freeq.example.ts.net";
+        assert_eq!(
+            oauth_client_id(&s, o, &format!("{o}/auth/callback")),
+            "https://example.com/freeq/client-metadata.json"
+        );
+    }
+
+    #[test]
+    fn loopback_keeps_the_development_client_even_when_configured() {
+        let s = state(Some("https://example.com/freeq/client-metadata.json"));
+        let o = "http://127.0.0.1:8080";
+        assert!(oauth_client_id(&s, o, &format!("{o}/auth/callback")).starts_with("http://localhost?"));
+    }
+
+    #[test]
+    fn unset_keeps_the_origin_metadata_url() {
+        let s = state(None);
+        let o = "https://irc.example";
+        assert_eq!(oauth_client_id(&s, o, &format!("{o}/auth/callback")), "https://irc.example/client-metadata.json");
+    }
+}
