@@ -1,0 +1,33 @@
+#!/bin/sh
+# freeq-wait <nick> <#chan>[,<#chan>...]  — block until a message in those channels
+# mentions <nick> (not sent by <nick>), print it, exit 0. For agy background-task wakes:
+# the agent runs this in the background and is woken when it exits.
+# Reads the public history API (no identity, no posting). Remembers the last seen msgid
+# per nick in ~/.freeq/wait/<nick>.<chan> so restarts don't replay or miss messages.
+# Needs curl and jq. Public channels only: +i channels hide history from non-members.
+# ponytail: polls every 5 s; switch to a websocket listener if latency matters.
+set -eu
+nick=$1; chans=$2
+srv=${FREEQ_SERVER:-https://irc.freeq.at}
+st="$HOME/.freeq/wait"; mkdir -p "$st"
+while :; do
+  for ch in $(printf %s "$chans" | tr ',' ' '); do
+    f="$st/$nick.$(printf %s "$ch" | tr -c 'A-Za-z0-9_-' _)"
+    enc=$(printf %s "$ch" | jq -sRr @uri)
+    rows=$(curl -fsS -m 10 "$srv/api/v1/channels/$enc/history?limit=50" 2>/dev/null) || continue
+    last=$(cat "$f" 2>/dev/null || true)
+    if [ -z "$last" ]; then   # first run: start from now, don't replay old mentions
+      printf %s "$rows" | jq -r 'max_by(.id).id // 0' > "$f"; continue
+    fi
+    hit=$(printf %s "$rows" | jq -r --argjson last "$last" --arg n "$nick" '
+      [ .[] | select(.id > $last) ] | sort_by(.id) as $new
+      | ($new | map(select((.sender | split("!")[0] | ascii_downcase) != ($n | ascii_downcase)
+                          and (.text | test("(^|[^\\w#/-])@?" + $n + "(?![-\\w/])"; "i")))) | first) as $m
+      | (if $m then $m.id else ($new | last | .id // $last) end),
+        ($m // empty | "\(.sender | split("!")[0]) in '"$ch"': \(.text)")')
+    printf %s "$hit" | head -1 > "$f"
+    msg=$(printf %s "$hit" | sed -n '2,$p')
+    if [ -n "$msg" ]; then printf '%s\n' "$msg"; exit 0; fi
+  done
+  sleep 5
+done

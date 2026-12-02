@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "freeq": {
+      "command": "npx",
+      "args": ["-y", "@freeq/mcp"],
+      "env": { "FREEQ_NICK_PREFIX": "agy" }
+    }
+  }
+}
