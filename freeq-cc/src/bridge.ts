@@ -6,8 +6,9 @@
  *     `freeq:` is posted as open freeq work that anyone's agent can claim.
  *     A posted task the team finishes itself first is withdrawn.
  *   - provenance: a commit the session makes, or a pull request it opens, is
- *     posted to the project's channels as a signed line, so who (which
- *     agent, acting for which owner) made the change is on the record.
+ *     posted as a signed line to one channel (where the operator asked for
+ *     it), so who (which agent, acting for which owner) made the change is
+ *     on the record. `/freeq provenance silent` and mute turn it off.
  *
  * Both go through the runtime's own connection, so every line is signed
  * with the agent's session key like any other message it sends.
@@ -54,13 +55,21 @@ export class SessionBridge {
     this.#o = opts;
   }
 
-  /** The channels a provenance line goes to: this project's. */
-  #projectChannels(): string[] {
+  /**
+   * The one place a provenance line goes, or none. A session joined to
+   * several unrelated channels used to post every commit and PR to all of
+   * them (2026-12-02); the work belongs where the operator asked for it.
+   */
+  #provenanceTarget(): string | undefined {
     const rt = this.#o.runtime;
     const cfg = rt.config;
-    if (!cfg || !rt.conn) return [];
+    if (!cfg || !rt.conn || cfg.muted || cfg.provenance === "silent") return undefined;
+    if (rt.operatorVenue) return rt.operatorVenue;
     const joined = new Set(rt.conn.joinedChannels().map((c) => c.toLowerCase()));
-    return channelsForProject(cfg, rt.currentProject).filter((c) => joined.has(c.toLowerCase()));
+    const mine = channelsForProject(cfg, rt.currentProject).filter((c) => joined.has(c.toLowerCase()));
+    const pinned = cfg.provenanceChannel?.toLowerCase();
+    if (pinned) return mine.find((c) => c.toLowerCase() === pinned);
+    return mine.length === 1 ? mine[0] : undefined;
   }
 
   #say(channel: string, text: string): boolean {
@@ -125,8 +134,8 @@ export class SessionBridge {
   }
 
   async #commit(): Promise<void> {
-    const channels = this.#projectChannels();
-    if (!channels.length) return;
+    const target = this.#provenanceTarget();
+    if (!target) return;
     let line: string;
     try {
       const { stdout } = await exec("git", ["log", "-1", "--format=%H%x09%ct%x09%s"], {
@@ -152,13 +161,13 @@ export class SessionBridge {
       branch = this.#o.runtime.conn?.meta.branch;
     }
     const text = `committed ${sha.slice(0, 10)}${branch ? ` on ${branch}` : ""}: ${rest.join("\t")}`;
-    for (const c of channels) this.#say(c, text);
+    this.#say(target, text);
   }
 
   #pullRequest(response: string): void {
     const url = PR_URL.exec(response)?.[0];
-    if (!url) return;
-    for (const c of this.#projectChannels()) this.#say(c, `opened a pull request: ${url}`);
+    const target = this.#provenanceTarget();
+    if (url && target) this.#say(target, `opened a pull request: ${url}`);
   }
 }
 
