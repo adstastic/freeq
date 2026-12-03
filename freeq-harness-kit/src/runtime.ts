@@ -3222,6 +3222,11 @@ export class AgentRuntime {
     return this.#operatorVenue !== undefined;
   }
 
+  /** The channel (or DM) the operator's latest freeq message came from, while they are away. */
+  get operatorVenue(): string | undefined {
+    return this.#operatorVenue?.channel;
+  }
+
   /**
    * Rename this project's agent: on the live connection when online, and in
    * the config so every later connect registers as it. `undefined` goes
