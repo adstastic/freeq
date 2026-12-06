@@ -2655,6 +2655,30 @@ export class AgentRuntime {
         );
         this.stateChanged();
       },
+      onKicked: (channel, by, reason) => {
+        // A kick ends membership the way /freeq leave does: forget the channel
+        // in config too, so neither a reconnect nor a restart walks back in.
+        this.#track((async () => {
+          const cfg = this.config;
+          if (cfg) {
+            const key = channel.toLowerCase();
+            const project = this.currentProject;
+            const next = channelsForProject(cfg, project).filter((c) => c.toLowerCase() !== key);
+            if (project) Object.assign(cfg, withProjectChannels(cfg, project, next));
+            else cfg.channels = next;
+            if (cfg.channelTrust) {
+              const { [key]: _gone, ...restTrust } = cfg.channelTrust;
+              cfg.channelTrust = restTrust;
+            }
+            const { [key]: _mode, ...restModes } = cfg.modes;
+            cfg.modes = restModes;
+            await saveConfig(this.agentDir, cfg);
+            this.conn?.setWantedChannels(next);
+          }
+          this.notify(`freeq: ${by || "someone"} removed this session from ${channel}${reason ? ` (${reason})` : ""}`, "info");
+          this.stateChanged();
+        })());
+      },
       onJoinRefused: (channel, reason) => {
         // Loud, with the remedy, because the alternative is a channel that
         // looks joined and is not.

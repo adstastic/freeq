@@ -167,6 +167,8 @@ export interface ConnectionOptions {
   onJoinRefused?: (channel: string, reason: string) => void;
   /** Called when we left a channel the server put us in unasked. */
   onUnexpectedChannel?: (channel: string) => void;
+  /** Called when someone kicked this agent from a channel. */
+  onKicked?: (channel: string, by: string, reason: string) => void;
   /** Inbound channel/DM messages (routed through the tier pipeline). */
   onMessage?: (channel: string, msg: Message) => void;
   /** Override how the bot is created. Tests inject a fake; production omits it. */
@@ -459,6 +461,15 @@ export class FreeqConnection {
         }
         this.#refused.delete(channel.toLowerCase());
         if (!this.isRoom(channel)) this.#announce(channel, PI_HELLO);
+      });
+
+      // A kick is the channel saying no. Stop wanting it, or the rejoin
+      // sweep after the next reconnect walks straight back in.
+      bot.on("raw", (_line: string, msg: { command: string; prefix?: string; params: string[] }) => {
+        if (msg.command !== "KICK" || msg.params[1]?.toLowerCase() !== bot.client.nick?.toLowerCase()) return;
+        const channel = msg.params[0];
+        this.#wanted.delete(channel.toLowerCase());
+        this.#opts.onKicked?.(channel, (msg.prefix ?? "").split("!")[0], msg.params[2] ?? "");
       });
 
       bot.on("channelLeft", (channel: string) => {

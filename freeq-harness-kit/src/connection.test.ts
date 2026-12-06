@@ -942,6 +942,30 @@ describe("channels this session means to be in", () => {
     expect(conn.joinedChannels()).toContain("#chad-compute");
   });
 
+  it("does not rejoin a channel it was kicked from after a reconnect, and reports the kick", async () => {
+    vi.useFakeTimers();
+    try {
+      const kicks: string[] = [];
+      const { conn, bot } = mk({ onKicked: (ch, by) => kicks.push(`${ch} by ${by}`) });
+      await conn.start();
+      bot.emit("channelJoined", "#work");
+      bot.emit("raw", ":adim!u@h KICK #work pi-test :out", { command: "KICK", prefix: "adim!u@h", params: ["#work", "pi-test", "out"] });
+      // Someone else's kick changes nothing for us.
+      bot.emit("raw", "", { command: "KICK", prefix: "adim!u@h", params: ["#other", "someone", ""] });
+      bot.emit("channelLeft", "#work");
+      expect(kicks).toEqual(["#work by adim"]);
+
+      bot.emit("connectionStateChanged", "disconnected");
+      const before = bot.sent.filter((s) => s.kind === "join" && s.target === "#work").length;
+      bot.emit("connectionStateChanged", "connected");
+      bot.emit("ready");
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(bot.sent.filter((s) => s.kind === "join" && s.target === "#work").length).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops wanting a channel after leave, so a server rejoin is undone", async () => {
     const { conn, bot } = mk();
     await conn.start();
