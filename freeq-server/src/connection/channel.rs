@@ -332,6 +332,7 @@ pub(super) fn handle_join(
             // +t = only ops can change topic
             ch.no_ext_msg = true;
             ch.topic_locked = true;
+            ch.invite_only = state.config.default_invite_only;
             let ch_clone = ch.clone();
             drop(channels);
             state.with_db(|db| db.save_channel(channel, &ch_clone));
@@ -2988,6 +2989,28 @@ mod room_admission_tests {
 
     fn far_future() -> u64 {
         crate::rooms::now_secs() + 86_400
+    }
+
+    #[tokio::test]
+    async fn default_invite_only_makes_a_new_channel_plus_i_and_refuses_a_stranger() {
+        const ALICE: &str = "did:plc:alice";
+        const BOB: &str = "did:plc:bob";
+        let state = crate::server::test_state_with_config(crate::config::ServerConfig {
+            default_invite_only: true,
+            ..Default::default()
+        });
+        let mut a = Client::signed_in(&state, "alice", ALICE).await;
+        assert!(a.join("#new", None).await.contains(" JOIN "));
+        assert!(state.channels.lock().get("#new").is_some_and(|c| c.invite_only));
+        let mut b = Client::signed_in(&state, "bob", BOB).await;
+        let refused = b.join("#new", None).await;
+        assert!(refused.contains(" 473 "), "{refused}");
+
+        // Off (the default): a new channel stays open.
+        let open = crate::server::test_state_with_db();
+        let mut c = Client::signed_in(&open, "carol", ALICE).await;
+        assert!(c.join("#open", None).await.contains(" JOIN "));
+        assert!(open.channels.lock().get("#open").is_some_and(|c| !c.invite_only));
     }
 
     #[tokio::test]

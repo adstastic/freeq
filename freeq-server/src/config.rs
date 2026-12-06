@@ -334,6 +334,10 @@ pub struct ServerConfig {
     #[arg(long, env = "FREEQ_NO_GUEST", default_value_t = false)]
     pub no_guest: bool,
 
+    /// Create new channels invite-only (+i). Default: open, as in IRC.
+    #[arg(long, env = "FREEQ_DEFAULT_INVITE_ONLY", default_value_t = false)]
+    pub default_invite_only: bool,
+
     /// Allow an agent in if its owner lists it in their at.freeq.agentKey record.
     #[arg(long, env = "FREEQ_ALLOW_DELEGATED_AGENTS", default_value_t = false)]
     pub allow_delegated_agents: bool,
@@ -470,6 +474,7 @@ impl Default for ServerConfig {
             allowed_dids: vec![],
             allowed_did_domains: vec![],
             no_guest: false,
+            default_invite_only: false,
             allow_delegated_agents: false,
             reverify_identity_mins: 0,
             message_retention_days: 0,
@@ -623,6 +628,7 @@ struct FileConfig {
     allowed_dids: Option<Vec<String>>,
     allowed_did_domains: Option<Vec<String>>,
     no_guest: Option<bool>,
+    default_invite_only: Option<bool>,
     allow_delegated_agents: Option<bool>,
     reverify_identity_mins: Option<u64>,
     message_retention_days: Option<u64>,
@@ -745,6 +751,7 @@ fn apply_file(cfg: &mut ServerConfig, matches: &clap::ArgMatches, file: FileConf
         allowed_dids,
         allowed_did_domains,
         no_guest,
+        default_invite_only,
         allow_delegated_agents,
         rotate_signing_key,
         reverify_identity_mins,
