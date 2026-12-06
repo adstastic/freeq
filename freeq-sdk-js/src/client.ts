@@ -4054,9 +4054,7 @@ export class FreeqClient extends EventEmitter {
         const noticeActorClass = (msg.tags?.['freeq.at/actor-class'] || msg.tags?.['+freeq.at/actor-class']) as Member['actorClass'] | undefined;
         if (noticeActorClass && from && (target.startsWith('#') || target.startsWith('&'))) {
           this.emit('memberJoined', target, { nick: from, actorClass: noticeActorClass });
-          // The server's per-connect "registered as <class>" broadcast is roster
-          // metadata, not chat: a bot that reconnects every minute would fill
-          // the channel with it.
+          // Roster metadata sent on every agent connect, not chat.
           if (/^registered as \S+$/.test(text)) break;
         }
 
